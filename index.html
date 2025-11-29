@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fauer | Yuta-0.01</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo">F</div>
+        <div>
+          <div class="brand-title">Fauer</div>
+          <div class="brand-sub">Local AI studio</div>
+        </div>
+      </div>
+      <button id="new-chat" class="primary-btn">+ New chat</button>
+      <div class="sidebar-section">
+        <div class="section-title">Pinned</div>
+        <div id="pinned-chats" class="chat-list"></div>
+      </div>
+      <div class="sidebar-section">
+        <div class="section-title">Recent</div>
+        <div id="chat-list" class="chat-list"></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div>
+          <div class="chat-title" id="chat-title">Yuta-0.01 sandbox</div>
+          <div class="chat-meta">Offline friendly companion · Fauer</div>
+        </div>
+        <div class="selectors">
+          <label class="selector">
+            <span>Model</span>
+            <select id="model-select">
+              <option value="yuta-0.01">Yuta-0.01</option>
+              <option value="yuta-0.01-curious">Yuta-0.01 · Curious</option>
+              <option value="yuta-0.01-terse">Yuta-0.01 · Terse</option>
+            </select>
+          </label>
+          <label class="selector">
+            <span>Memory</span>
+            <select id="memory-select">
+              <option value="focused">Focused</option>
+              <option value="chatty">Chatty</option>
+              <option value="facts">Fact-heavy</option>
+            </select>
+          </label>
+        </div>
+      </header>
+      <section class="conversation" id="conversation"></section>
+      <footer class="composer">
+        <div class="input-wrap">
+          <textarea id="message-input" placeholder="Message Yuta-0.01" rows="1"></textarea>
+          <button id="send" class="primary-btn">Send</button>
+        </div>
+        <div class="hint">Yuta-0.01 is a local model trained on curated dialogue & fact snippets. No external APIs required.</div>
+      </footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
