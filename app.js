@@ -1,268 +1,538 @@
-const conversationEl = document.getElementById('conversation');
-const chatListEl = document.getElementById('chat-list');
-const pinnedListEl = document.getElementById('pinned-chats');
-const sendBtn = document.getElementById('send');
-const messageInput = document.getElementById('message-input');
-const newChatBtn = document.getElementById('new-chat');
-const chatTitleEl = document.getElementById('chat-title');
-const modelSelect = document.getElementById('model-select');
-const memorySelect = document.getElementById('memory-select');
+/* ============================================================
+   Forma — Notes App
+   All data persisted in localStorage.
+   ============================================================ */
 
-const knowledgeBase = [
-  {
-    keywords: ['hello', 'hi', 'hey', 'hola'],
-    responses: [
-      'Hey there! I\'m Yuta-0.01, your local studio companion. What are we building today?',
-      'Hi! Everything stays on this page — no APIs, just us. How can I help?'
-    ]
-  },
-  {
-    keywords: ['who are you', 'what are you', 'yuta'],
-    responses: [
-      'I\'m Yuta-0.01, a lightweight conversational model trained right in Fauer with curated dialogues and fact snippets.',
-      'Yuta-0.01 at your service — offline, friendly, and ready with studio-grade memory tricks.'
-    ]
-  },
-  {
-    keywords: ['fauer', 'studio', 'app'],
-    responses: [
-      'Fauer is our interface for experimenting with Yuta-0.01. Spin up new chats, pin threads, and tweak the model persona without leaving the page.',
-      'This is Fauer: a cozy corner for model prototyping with sidebar threads and a quick model selector.'
-    ]
-  },
-  {
-    keywords: ['help', 'features', 'how'],
-    responses: [
-      'You can start a fresh chat, pin important ones, and pick between curious or concise Yuta modes. Everything runs locally.',
-      'Try creating a new chat from the sidebar, pick a Yuta persona, then send me a prompt. I can recall facts, summarize, and riff on ideas.'
-    ]
-  },
-  {
-    keywords: ['thank', 'thanks'],
-    responses: [
-      'Anytime! I\'m here offline whenever you need a sounding board.',
-      'Happy to help — let me know what you want to explore next.'
-    ]
-  }
-];
+// ---- DOM refs ----
+const notesListEl = document.getElementById('notes-list');
+const newNoteBtn = document.getElementById('new-note-btn');
+const emptyNewNoteBtn = document.getElementById('empty-new-note');
+const searchInput = document.getElementById('search-input');
+const sortSelect = document.getElementById('sort-select');
+const noteCountEl = document.getElementById('note-count');
 
-const factPool = [
-  'Yuta-0.01 was primed with short dialogues, idea summaries, and factual snippets to stay grounded.',
-  'The model selector toggles between curiosity, terseness, and default balance without calling an API.',
-  'Pinned chats stay at the top of your sidebar so research threads are easy to revisit.',
-  'Fauer keeps everything client-side: conversations, model settings, and memory style.',
-  'The focused memory mode keeps replies on-topic; chatty mode adds more elaboration.',
-  'Fact-heavy mode makes Yuta surface concrete details from its internal crib sheet.'
-];
+const emptyState = document.getElementById('empty-state');
+const editorView = document.getElementById('editor-view');
+const noteTitleInput = document.getElementById('note-title');
+const noteContentInput = document.getElementById('note-content');
+const editorDateEl = document.getElementById('editor-date');
+const saveIndicator = document.getElementById('save-indicator');
+const charCountEl = document.getElementById('char-count');
+const wordCountEl = document.getElementById('word-count');
 
-const dialoguePairs = [
-  ['Tell me a fun fact about Yuta', 'Yuta-0.01 was trained locally — no cloud calls — so it works even when you\'re offline.'],
-  ['What can you do?', 'I can brainstorm, rewrite, and summarize using the snippets I was seeded with. Want to try an idea?'],
-  ['Summarize Fauer', 'Fauer is a sleek chat workspace with a model selector, pinned threads, and offline-friendly responses.'],
-  ['How do pins work?', 'Click the pin on any chat in the sidebar. Pinned threads float to the top for quick access.'],
-  ['Remind me what models exist', 'You can chat with the default Yuta-0.01, the Curious flavor, or the Terse one depending on your vibe.'],
-  ['What is the vibe of Yuta?', 'Yuta-0.01 keeps responses warm, structured, and fact-aware thanks to its mixed training snippets.']
-];
+const pinBtn = document.getElementById('pin-btn');
+const archiveBtn = document.getElementById('archive-btn');
+const duplicateBtn = document.getElementById('duplicate-btn');
+const deleteBtn = document.getElementById('delete-btn');
+
+const colorBtn = document.getElementById('color-btn');
+const colorDropdown = document.getElementById('color-dropdown');
+const colorOptions = document.querySelectorAll('.color-option');
+
+const confirmModal = document.getElementById('confirm-modal');
+const modalMessage = document.getElementById('modal-message');
+const modalCancel = document.getElementById('modal-cancel');
+const modalConfirm = document.getElementById('modal-confirm');
+
+const filterBtns = document.querySelectorAll('.filter-btn');
+
+// ---- State ----
+const STORAGE_KEY = 'forma-notes';
 
 const state = {
-  chats: [],
-  activeChatId: null
+  notes: [],
+  activeNoteId: null,
+  filter: 'all',
+  searchQuery: '',
+  sortBy: 'updated'
 };
 
+let saveTimeout = null;
+
+// ---- Color Map ----
+const colorMap = {
+  default: '#1f2430',
+  red: '#7f1d1d',
+  orange: '#78350f',
+  green: '#14532d',
+  blue: '#1e3a5f',
+  purple: '#3b0764'
+};
+
+// ---- Persistence ----
 function loadState() {
-  const stored = localStorage.getItem('fauer-state');
+  const stored = localStorage.getItem(STORAGE_KEY);
   if (stored) {
-    Object.assign(state, JSON.parse(stored));
-  } else {
-    const chat = createChat('Yuta-0.01 sandbox');
-    state.chats.push(chat);
-    state.activeChatId = chat.id;
-    persistState();
+    const parsed = JSON.parse(stored);
+    state.notes = parsed.notes || [];
+    state.activeNoteId = parsed.activeNoteId || null;
+    state.filter = parsed.filter || 'all';
+    state.sortBy = parsed.sortBy || 'updated';
   }
-  renderChats();
-  renderConversation();
+  sortSelect.value = state.sortBy;
+  setActiveFilter(state.filter);
+  render();
 }
 
-function persistState() {
-  localStorage.setItem('fauer-state', JSON.stringify(state));
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    notes: state.notes,
+    activeNoteId: state.activeNoteId,
+    filter: state.filter,
+    sortBy: state.sortBy
+  }));
 }
 
-function createChat(title = 'New chat') {
-  return {
+// ---- Note CRUD ----
+function createNote() {
+  const note = {
     id: crypto.randomUUID(),
-    title,
+    title: '',
+    content: '',
+    color: 'default',
     pinned: false,
-    model: 'yuta-0.01',
-    memory: 'focused',
-    messages: []
+    archived: false,
+    createdAt: Date.now(),
+    updatedAt: Date.now()
   };
+  state.notes.unshift(note);
+  state.activeNoteId = note.id;
+  persist();
+  render();
+  noteTitleInput.focus();
+  return note;
 }
 
-function setActiveChat(id) {
-  state.activeChatId = id;
-  const chat = state.chats.find((c) => c.id === id);
-  if (chat) {
-    modelSelect.value = chat.model;
-    memorySelect.value = chat.memory;
-    chatTitleEl.textContent = chat.title;
+function deleteNote(id) {
+  state.notes = state.notes.filter(n => n.id !== id);
+  if (state.activeNoteId === id) {
+    state.activeNoteId = state.notes.length > 0 ? state.notes[0].id : null;
   }
-  renderChats();
-  renderConversation();
-  persistState();
+  persist();
+  render();
+}
+
+function duplicateNote(id) {
+  const source = state.notes.find(n => n.id === id);
+  if (!source) return;
+  const copy = {
+    ...source,
+    id: crypto.randomUUID(),
+    title: source.title ? source.title + ' (copy)' : 'Untitled (copy)',
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    pinned: false,
+    archived: false
+  };
+  state.notes.unshift(copy);
+  state.activeNoteId = copy.id;
+  persist();
+  render();
 }
 
 function togglePin(id) {
-  const chat = state.chats.find((c) => c.id === id);
-  if (chat) {
-    chat.pinned = !chat.pinned;
-    renderChats();
-    persistState();
+  const note = state.notes.find(n => n.id === id);
+  if (note) {
+    note.pinned = !note.pinned;
+    note.updatedAt = Date.now();
+    persist();
+    render();
   }
 }
 
-function renderChats() {
-  const chats = [...state.chats];
-  const pinned = chats.filter((c) => c.pinned);
-  const regular = chats.filter((c) => !c.pinned);
-  pinnedListEl.innerHTML = '';
-  chatListEl.innerHTML = '';
-  const createItem = (chat) => {
+function toggleArchive(id) {
+  const note = state.notes.find(n => n.id === id);
+  if (note) {
+    note.archived = !note.archived;
+    note.updatedAt = Date.now();
+    persist();
+    render();
+  }
+}
+
+function setNoteColor(id, color) {
+  const note = state.notes.find(n => n.id === id);
+  if (note) {
+    note.color = color;
+    note.updatedAt = Date.now();
+    persist();
+    render();
+  }
+}
+
+function getActiveNote() {
+  return state.notes.find(n => n.id === state.activeNoteId) || null;
+}
+
+// ---- Filtering & Sorting ----
+function getFilteredNotes() {
+  let notes = [...state.notes];
+
+  // Filter
+  if (state.filter === 'pinned') {
+    notes = notes.filter(n => n.pinned && !n.archived);
+  } else if (state.filter === 'archived') {
+    notes = notes.filter(n => n.archived);
+  } else {
+    notes = notes.filter(n => !n.archived);
+  }
+
+  // Search
+  if (state.searchQuery) {
+    const q = state.searchQuery.toLowerCase();
+    notes = notes.filter(n =>
+      (n.title && n.title.toLowerCase().includes(q)) ||
+      (n.content && n.content.toLowerCase().includes(q))
+    );
+  }
+
+  // Sort — pinned notes always come first
+  notes.sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+
+    if (state.sortBy === 'updated') {
+      return b.updatedAt - a.updatedAt;
+    } else if (state.sortBy === 'created') {
+      return b.createdAt - a.createdAt;
+    } else if (state.sortBy === 'alpha') {
+      const titleA = (a.title || 'Untitled').toLowerCase();
+      const titleB = (b.title || 'Untitled').toLowerCase();
+      return titleA.localeCompare(titleB);
+    }
+    return 0;
+  });
+
+  return notes;
+}
+
+// ---- Rendering ----
+function render() {
+  renderNotesList();
+  renderEditor();
+  updateNoteCount();
+}
+
+function renderNotesList() {
+  const notes = getFilteredNotes();
+  notesListEl.innerHTML = '';
+
+  if (notes.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;color:var(--muted);font-size:13px;padding:20px 0;';
+    empty.textContent = state.searchQuery ? 'No matching notes.' : 'No notes yet.';
+    notesListEl.appendChild(empty);
+    return;
+  }
+
+  notes.forEach(note => {
     const item = document.createElement('div');
-    item.className = `chat-item${chat.id === state.activeChatId ? ' active' : ''}`;
-    const name = document.createElement('p');
-    name.className = 'chat-name';
-    name.textContent = chat.title;
-    const pin = document.createElement('button');
-    pin.className = `pin-btn${chat.pinned ? ' pinned' : ''}`;
-    pin.innerHTML = chat.pinned ? '★' : '☆';
-    pin.addEventListener('click', (e) => {
-      e.stopPropagation();
-      togglePin(chat.id);
+    item.className = 'note-item' +
+      (note.id === state.activeNoteId ? ' active' : '') +
+      (note.archived ? ' archived' : '');
+
+    // Color bar
+    if (note.color && note.color !== 'default') {
+      const bar = document.createElement('div');
+      bar.className = 'note-item-color';
+      bar.style.background = colorMap[note.color] || colorMap.default;
+      item.appendChild(bar);
+      item.style.paddingLeft = '16px';
+    }
+
+    // Header row
+    const header = document.createElement('div');
+    header.className = 'note-item-header';
+
+    if (note.pinned) {
+      const pin = document.createElement('span');
+      pin.className = 'note-item-pin';
+      pin.textContent = '\u{1F4CC}';
+      header.appendChild(pin);
+    }
+
+    const title = document.createElement('div');
+    title.className = 'note-item-title';
+    title.textContent = note.title || 'Untitled';
+    header.appendChild(title);
+    item.appendChild(header);
+
+    // Preview
+    if (note.content) {
+      const preview = document.createElement('div');
+      preview.className = 'note-item-preview';
+      preview.textContent = note.content.slice(0, 120);
+      item.appendChild(preview);
+    }
+
+    // Date
+    const dateEl = document.createElement('div');
+    dateEl.className = 'note-item-date';
+    dateEl.textContent = formatDate(note.updatedAt);
+    item.appendChild(dateEl);
+
+    item.addEventListener('click', () => {
+      state.activeNoteId = note.id;
+      persist();
+      render();
     });
-    item.appendChild(name);
-    item.appendChild(pin);
-    item.addEventListener('click', () => setActiveChat(chat.id));
-    return item;
+
+    notesListEl.appendChild(item);
+  });
+}
+
+function renderEditor() {
+  const note = getActiveNote();
+
+  if (!note) {
+    emptyState.style.display = '';
+    editorView.style.display = 'none';
+    return;
+  }
+
+  emptyState.style.display = 'none';
+  editorView.style.display = '';
+
+  noteTitleInput.value = note.title;
+  noteContentInput.value = note.content;
+  editorDateEl.textContent = 'Updated ' + formatDate(note.updatedAt);
+
+  // Color dot
+  colorBtn.style.background = colorMap[note.color] || colorMap.default;
+  colorOptions.forEach(opt => {
+    opt.classList.toggle('active', opt.dataset.color === note.color);
+  });
+
+  // Pin button state
+  pinBtn.classList.toggle('active', note.pinned);
+
+  // Archive button state
+  archiveBtn.classList.toggle('active', note.archived);
+
+  updateCounts();
+}
+
+function updateCounts() {
+  const note = getActiveNote();
+  if (!note) return;
+  const text = note.content || '';
+  charCountEl.textContent = text.length + ' character' + (text.length !== 1 ? 's' : '');
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  wordCountEl.textContent = words + ' word' + (words !== 1 ? 's' : '');
+}
+
+function updateNoteCount() {
+  const total = state.notes.filter(n => !n.archived).length;
+  const archived = state.notes.filter(n => n.archived).length;
+  let text = total + ' note' + (total !== 1 ? 's' : '');
+  if (archived > 0) {
+    text += ' \u00b7 ' + archived + ' archived';
+  }
+  noteCountEl.textContent = text;
+}
+
+// ---- Auto-save ----
+function scheduleSave() {
+  saveIndicator.textContent = 'Saving...';
+  saveIndicator.classList.add('saving');
+  clearTimeout(saveTimeout);
+  saveTimeout = setTimeout(() => {
+    persist();
+    saveIndicator.textContent = 'Saved';
+    saveIndicator.classList.remove('saving');
+    renderNotesList();
+  }, 400);
+}
+
+function onTitleInput() {
+  const note = getActiveNote();
+  if (!note) return;
+  note.title = noteTitleInput.value;
+  note.updatedAt = Date.now();
+  scheduleSave();
+}
+
+function onContentInput() {
+  const note = getActiveNote();
+  if (!note) return;
+  note.content = noteContentInput.value;
+  note.updatedAt = Date.now();
+  updateCounts();
+  scheduleSave();
+}
+
+// ---- Filter ----
+function setActiveFilter(filter) {
+  state.filter = filter;
+  filterBtns.forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === filter);
+  });
+}
+
+// ---- Confirmation Modal ----
+function showConfirm(message, onConfirm) {
+  modalMessage.textContent = message;
+  confirmModal.classList.remove('hidden');
+
+  const cleanup = () => {
+    confirmModal.classList.add('hidden');
+    modalConfirm.removeEventListener('click', handleConfirm);
+    modalCancel.removeEventListener('click', handleCancel);
   };
 
-  pinned.forEach((c) => pinnedListEl.appendChild(createItem(c)));
-  regular.forEach((c) => chatListEl.appendChild(createItem(c)));
+  const handleConfirm = () => {
+    cleanup();
+    onConfirm();
+  };
+
+  const handleCancel = () => {
+    cleanup();
+  };
+
+  modalConfirm.addEventListener('click', handleConfirm);
+  modalCancel.addEventListener('click', handleCancel);
 }
 
-function renderConversation() {
-  conversationEl.innerHTML = '';
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (!chat) return;
-  chatTitleEl.textContent = chat.title;
-  chat.messages.forEach((msg) => {
-    const bubble = document.createElement('div');
-    bubble.className = `message ${msg.role}`;
-    bubble.textContent = msg.content;
-    conversationEl.appendChild(bubble);
+// ---- Utility ----
+function formatDate(ts) {
+  const d = new Date(ts);
+  const now = new Date();
+  const diffMs = now - d;
+  const diffMin = Math.floor(diffMs / 60000);
+  const diffHr = Math.floor(diffMs / 3600000);
+  const diffDay = Math.floor(diffMs / 86400000);
+
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return diffMin + ' min ago';
+  if (diffHr < 24) return diffHr + 'h ago';
+  if (diffDay < 7) return diffDay + 'd ago';
+
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined
   });
-  conversationEl.scrollTop = conversationEl.scrollHeight;
 }
 
-function addMessage(role, content) {
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (!chat) return;
-  chat.messages.push({ role, content });
-  if (chat.messages.length === 1 && role === 'user') {
-    chat.title = content.slice(0, 32) || chat.title;
-  }
-  renderConversation();
-  persistState();
-}
+// ---- Event Listeners ----
 
-function overlapScore(input, keywords) {
-  const tokens = input.toLowerCase().split(/\W+/).filter(Boolean);
-  const set = new Set(tokens);
-  const matches = keywords.filter((kw) => set.has(kw));
-  return matches.length / (keywords.length || 1);
-}
+// New note
+newNoteBtn.addEventListener('click', createNote);
+emptyNewNoteBtn.addEventListener('click', createNote);
 
-function pickResponse(prompt, modelFlavor, memoryStyle) {
-  const matches = knowledgeBase
-    .map((entry) => ({ score: overlapScore(prompt, entry.keywords), entry }))
-    .filter((m) => m.score > 0)
-    .sort((a, b) => b.score - a.score);
+// Editor inputs
+noteTitleInput.addEventListener('input', onTitleInput);
+noteContentInput.addEventListener('input', onContentInput);
 
-  if (matches.length > 0) {
-    const pick = matches[0].entry.responses;
-    return pick[Math.floor(Math.random() * pick.length)];
-  }
-
-  const pairMatch = dialoguePairs.find(([q]) => prompt.toLowerCase().includes(q.toLowerCase().split(' ')[0]));
-  if (pairMatch) return pairMatch[1];
-
-  let base = `Here are a couple of details I can share: ${factPool.sort(() => 0.5 - Math.random()).slice(0, 2).join(' ')} `;
-  if (memoryStyle === 'chatty') {
-    base += 'I\'ll keep riffing if you want more angles.';
-  } else if (memoryStyle === 'facts') {
-    base += 'I focused on concrete takeaways per your fact-heavy setting.';
-  }
-
-  if (modelFlavor === 'yuta-0.01-curious') {
-    base = 'Curious mode speaking — ' + base + ' What should we dig into next?';
-  } else if (modelFlavor === 'yuta-0.01-terse') {
-    base = base.replace('Here are a couple of details I can share: ', 'Quick hits: ');
-  }
-
-  return base;
-}
-
-function handleSend() {
-  const content = messageInput.value.trim();
-  if (!content) return;
-  addMessage('user', content);
-  messageInput.value = '';
-  autoResize();
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (!chat) return;
-  chat.model = modelSelect.value;
-  chat.memory = memorySelect.value;
-  const response = pickResponse(content, chat.model, chat.memory);
-  setTimeout(() => {
-    addMessage('ai', response);
-  }, 180);
-}
-
-function autoResize() {
-  messageInput.style.height = 'auto';
-  messageInput.style.height = messageInput.scrollHeight + 'px';
-}
-
-newChatBtn.addEventListener('click', () => {
-  const chat = createChat('New chat');
-  state.chats.unshift(chat);
-  setActiveChat(chat.id);
-  persistState();
+// Search
+searchInput.addEventListener('input', () => {
+  state.searchQuery = searchInput.value;
+  renderNotesList();
 });
 
-sendBtn.addEventListener('click', handleSend);
-messageInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && !e.shiftKey) {
+// Sort
+sortSelect.addEventListener('change', () => {
+  state.sortBy = sortSelect.value;
+  persist();
+  renderNotesList();
+});
+
+// Filter buttons
+filterBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    setActiveFilter(btn.dataset.filter);
+    persist();
+    renderNotesList();
+  });
+});
+
+// Pin
+pinBtn.addEventListener('click', () => {
+  if (state.activeNoteId) {
+    togglePin(state.activeNoteId);
+  }
+});
+
+// Archive
+archiveBtn.addEventListener('click', () => {
+  if (state.activeNoteId) {
+    toggleArchive(state.activeNoteId);
+  }
+});
+
+// Duplicate
+duplicateBtn.addEventListener('click', () => {
+  if (state.activeNoteId) {
+    duplicateNote(state.activeNoteId);
+  }
+});
+
+// Delete
+deleteBtn.addEventListener('click', () => {
+  const note = getActiveNote();
+  if (!note) return;
+  const name = note.title || 'Untitled';
+  showConfirm('Delete "' + name + '"? This cannot be undone.', () => {
+    deleteNote(note.id);
+  });
+});
+
+// Color picker
+colorBtn.addEventListener('click', (e) => {
+  e.stopPropagation();
+  colorDropdown.classList.toggle('hidden');
+});
+
+colorOptions.forEach(opt => {
+  opt.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (state.activeNoteId) {
+      setNoteColor(state.activeNoteId, opt.dataset.color);
+    }
+    colorDropdown.classList.add('hidden');
+  });
+});
+
+// Close color dropdown on outside click
+document.addEventListener('click', () => {
+  colorDropdown.classList.add('hidden');
+});
+
+// Close modal on overlay click
+confirmModal.addEventListener('click', (e) => {
+  if (e.target === confirmModal) {
+    confirmModal.classList.add('hidden');
+  }
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  const isMod = e.ctrlKey || e.metaKey;
+
+  // Ctrl/Cmd + N — new note
+  if (isMod && e.key === 'n') {
     e.preventDefault();
-    handleSend();
+    createNote();
+  }
+
+  // Ctrl/Cmd + F — focus search
+  if (isMod && e.key === 'f' && document.activeElement !== noteContentInput && document.activeElement !== noteTitleInput) {
+    e.preventDefault();
+    searchInput.focus();
+    searchInput.select();
+  }
+
+  // Ctrl/Cmd + D — duplicate
+  if (isMod && e.key === 'd' && state.activeNoteId) {
+    e.preventDefault();
+    duplicateNote(state.activeNoteId);
+  }
+
+  // Escape — close modal or color dropdown
+  if (e.key === 'Escape') {
+    confirmModal.classList.add('hidden');
+    colorDropdown.classList.add('hidden');
   }
 });
 
-modelSelect.addEventListener('change', () => {
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (chat) {
-    chat.model = modelSelect.value;
-    persistState();
-  }
-});
-
-memorySelect.addEventListener('change', () => {
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (chat) {
-    chat.memory = memorySelect.value;
-    persistState();
-  }
-});
-
-messageInput.addEventListener('input', autoResize);
-
+// ---- Init ----
 loadState();

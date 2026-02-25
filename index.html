@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Fauer | Yuta-0.01</title>
+  <title>Forma — Notes</title>
   <link rel="stylesheet" href="style.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -15,55 +15,106 @@
       <div class="brand">
         <div class="logo">F</div>
         <div>
-          <div class="brand-title">Fauer</div>
-          <div class="brand-sub">Local AI studio</div>
+          <div class="brand-title">Forma</div>
+          <div class="brand-sub">Notes, simply.</div>
         </div>
       </div>
-      <button id="new-chat" class="primary-btn">+ New chat</button>
-      <div class="sidebar-section">
-        <div class="section-title">Pinned</div>
-        <div id="pinned-chats" class="chat-list"></div>
+
+      <button id="new-note-btn" class="primary-btn">+ New note</button>
+
+      <div class="search-wrap">
+        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input id="search-input" type="text" placeholder="Search notes..." />
       </div>
-      <div class="sidebar-section">
-        <div class="section-title">Recent</div>
-        <div id="chat-list" class="chat-list"></div>
+
+      <div class="filter-bar">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="pinned">Pinned</button>
+        <button class="filter-btn" data-filter="archived">Archived</button>
+      </div>
+
+      <div class="sort-bar">
+        <label class="sort-label">Sort by</label>
+        <select id="sort-select">
+          <option value="updated">Last updated</option>
+          <option value="created">Date created</option>
+          <option value="alpha">Alphabetical</option>
+        </select>
+      </div>
+
+      <div id="notes-list" class="notes-list"></div>
+
+      <div class="sidebar-footer">
+        <span id="note-count">0 notes</span>
       </div>
     </aside>
-    <main class="main">
-      <header class="topbar">
-        <div>
-          <div class="chat-title" id="chat-title">Yuta-0.01 sandbox</div>
-          <div class="chat-meta">Offline friendly companion · Fauer</div>
+
+    <main class="main" id="main-area">
+      <div class="empty-state" id="empty-state">
+        <div class="empty-icon">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         </div>
-        <div class="selectors">
-          <label class="selector">
-            <span>Model</span>
-            <select id="model-select">
-              <option value="yuta-0.01">Yuta-0.01</option>
-              <option value="yuta-0.01-curious">Yuta-0.01 · Curious</option>
-              <option value="yuta-0.01-terse">Yuta-0.01 · Terse</option>
-            </select>
-          </label>
-          <label class="selector">
-            <span>Memory</span>
-            <select id="memory-select">
-              <option value="focused">Focused</option>
-              <option value="chatty">Chatty</option>
-              <option value="facts">Fact-heavy</option>
-            </select>
-          </label>
+        <h2>Welcome to Forma</h2>
+        <p>Create a new note to get started, or select one from the sidebar.</p>
+        <button class="primary-btn" id="empty-new-note">+ Create your first note</button>
+      </div>
+
+      <div class="editor-view" id="editor-view" style="display:none;">
+        <header class="editor-topbar">
+          <div class="editor-meta">
+            <span class="color-picker-wrap">
+              <button id="color-btn" class="color-dot" title="Change color"></button>
+              <div id="color-dropdown" class="color-dropdown hidden">
+                <button class="color-option" data-color="default" style="background:#1f2430;" title="Default"></button>
+                <button class="color-option" data-color="red" style="background:#7f1d1d;" title="Red"></button>
+                <button class="color-option" data-color="orange" style="background:#78350f;" title="Orange"></button>
+                <button class="color-option" data-color="green" style="background:#14532d;" title="Green"></button>
+                <button class="color-option" data-color="blue" style="background:#1e3a5f;" title="Blue"></button>
+                <button class="color-option" data-color="purple" style="background:#3b0764;" title="Purple"></button>
+              </div>
+            </span>
+            <span id="editor-date" class="editor-date"></span>
+            <span id="save-indicator" class="save-indicator">Saved</span>
+          </div>
+          <div class="editor-actions">
+            <button id="pin-btn" class="icon-btn" title="Pin note">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 17v5"/><path d="M9 11V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v7"/><path d="M5 17h14"/><path d="M7 11l-2 6h14l-2-6"/></svg>
+            </button>
+            <button id="archive-btn" class="icon-btn" title="Archive note">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+            </button>
+            <button id="duplicate-btn" class="icon-btn" title="Duplicate note">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            </button>
+            <button id="delete-btn" class="icon-btn danger" title="Delete note">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="editor-body">
+          <input id="note-title" class="note-title-input" type="text" placeholder="Untitled note" />
+          <textarea id="note-content" class="note-content-input" placeholder="Start writing..."></textarea>
         </div>
-      </header>
-      <section class="conversation" id="conversation"></section>
-      <footer class="composer">
-        <div class="input-wrap">
-          <textarea id="message-input" placeholder="Message Yuta-0.01" rows="1"></textarea>
-          <button id="send" class="primary-btn">Send</button>
-        </div>
-        <div class="hint">Yuta-0.01 is a local model trained on curated dialogue & fact snippets. No external APIs required.</div>
-      </footer>
+
+        <footer class="editor-footer">
+          <span id="char-count">0 characters</span>
+          <span id="word-count">0 words</span>
+        </footer>
+      </div>
     </main>
   </div>
+
+  <div id="confirm-modal" class="modal-overlay hidden">
+    <div class="modal">
+      <p id="modal-message">Are you sure?</p>
+      <div class="modal-actions">
+        <button id="modal-cancel" class="secondary-btn">Cancel</button>
+        <button id="modal-confirm" class="danger-btn">Delete</button>
+      </div>
+    </div>
+  </div>
+
   <script src="app.js"></script>
 </body>
 </html>
