@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universumpedia — The Free Encyclopedia of the Universe</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <button id="sidebar-toggle" class="icon-btn" title="Toggle navigation" aria-label="Toggle navigation">☰</button>
+      <a href="#/" class="brand">
+        <div class="logo">U</div>
+        <div class="brand-text">
+          <span class="brand-title">Universumpedia</span>
+          <span class="brand-sub">The Free Encyclopedia of the Universe</span>
+        </div>
+      </a>
+      <div class="search-wrap">
+        <input id="search-input" type="search" placeholder="Search Universumpedia…" autocomplete="off" />
+        <div id="search-results" class="search-results hidden"></div>
+      </div>
+      <button id="random-btn" class="ghost-btn" title="Random article">⚄ Random</button>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar" id="sidebar">
+        <div class="nav-section">
+          <div class="nav-title">Navigation</div>
+          <a href="#/" class="nav-link">Main page</a>
+          <a href="#/all" class="nav-link">All articles</a>
+          <a href="#/categories" class="nav-link">Categories</a>
+        </div>
+        <div class="nav-section">
+          <div class="nav-title">Categories</div>
+          <div id="category-nav"></div>
+        </div>
+        <div class="nav-section">
+          <div class="nav-title">About</div>
+          <p class="nav-note">Universumpedia is a community encyclopedia about the cosmos and everything in it. All content runs locally in your browser.</p>
+        </div>
+      </nav>
+
+      <main class="content" id="content"></main>
+    </div>
+
+    <footer class="footer">
+      <span>Universumpedia · content available under an open license · runs entirely offline</span>
+    </footer>
+  </div>
+
+  <script src="articles.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
