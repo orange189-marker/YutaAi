@@ -69,6 +69,31 @@ const state = {
   activeChatId: null
 };
 
+/* ── Shared look-up helpers ─────────────────────────────── */
+
+function getChatById(id) {
+  return state.chats.find((c) => c.id === id);
+}
+
+function getActiveChat() {
+  return getChatById(state.activeChatId);
+}
+
+function renderAll() {
+  renderChats();
+  renderConversation();
+}
+
+function updateActiveChatSetting(key, value) {
+  const chat = getActiveChat();
+  if (chat) {
+    chat[key] = value;
+    persistState();
+  }
+}
+
+/* ── State persistence ──────────────────────────────────── */
+
 function loadState() {
   const stored = localStorage.getItem('fauer-state');
   if (stored) {
@@ -79,8 +104,7 @@ function loadState() {
     state.activeChatId = chat.id;
     persistState();
   }
-  renderChats();
-  renderConversation();
+  renderAll();
 }
 
 function persistState() {
@@ -100,19 +124,18 @@ function createChat(title = 'New chat') {
 
 function setActiveChat(id) {
   state.activeChatId = id;
-  const chat = state.chats.find((c) => c.id === id);
+  const chat = getChatById(id);
   if (chat) {
     modelSelect.value = chat.model;
     memorySelect.value = chat.memory;
     chatTitleEl.textContent = chat.title;
   }
-  renderChats();
-  renderConversation();
+  renderAll();
   persistState();
 }
 
 function togglePin(id) {
-  const chat = state.chats.find((c) => c.id === id);
+  const chat = getChatById(id);
   if (chat) {
     chat.pinned = !chat.pinned;
     renderChats();
@@ -151,7 +174,7 @@ function renderChats() {
 
 function renderConversation() {
   conversationEl.innerHTML = '';
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
+  const chat = getActiveChat();
   if (!chat) return;
   chatTitleEl.textContent = chat.title;
   chat.messages.forEach((msg) => {
@@ -164,7 +187,7 @@ function renderConversation() {
 }
 
 function addMessage(role, content) {
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
+  const chat = getActiveChat();
   if (!chat) return;
   chat.messages.push({ role, content });
   if (chat.messages.length === 1 && role === 'user') {
@@ -217,7 +240,7 @@ function handleSend() {
   addMessage('user', content);
   messageInput.value = '';
   autoResize();
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
+  const chat = getActiveChat();
   if (!chat) return;
   chat.model = modelSelect.value;
   chat.memory = memorySelect.value;
@@ -248,19 +271,11 @@ messageInput.addEventListener('keydown', (e) => {
 });
 
 modelSelect.addEventListener('change', () => {
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (chat) {
-    chat.model = modelSelect.value;
-    persistState();
-  }
+  updateActiveChatSetting('model', modelSelect.value);
 });
 
 memorySelect.addEventListener('change', () => {
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (chat) {
-    chat.memory = memorySelect.value;
-    persistState();
-  }
+  updateActiveChatSetting('memory', memorySelect.value);
 });
 
 messageInput.addEventListener('input', autoResize);
