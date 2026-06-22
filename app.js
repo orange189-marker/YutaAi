@@ -1,12 +1,20 @@
-const conversationEl = document.getElementById('conversation');
-const chatListEl = document.getElementById('chat-list');
-const pinnedListEl = document.getElementById('pinned-chats');
-const sendBtn = document.getElementById('send');
-const messageInput = document.getElementById('message-input');
-const newChatBtn = document.getElementById('new-chat');
-const chatTitleEl = document.getElementById('chat-title');
-const modelSelect = document.getElementById('model-select');
-const memorySelect = document.getElementById('memory-select');
+function requireElement(id) {
+  const el = document.getElementById(id);
+  if (!el) {
+    throw new Error(`Required element #${id} not found in the DOM`);
+  }
+  return el;
+}
+
+const conversationEl = requireElement('conversation');
+const chatListEl = requireElement('chat-list');
+const pinnedListEl = requireElement('pinned-chats');
+const sendBtn = requireElement('send');
+const messageInput = requireElement('message-input');
+const newChatBtn = requireElement('new-chat');
+const chatTitleEl = requireElement('chat-title');
+const modelSelect = requireElement('model-select');
+const memorySelect = requireElement('memory-select');
 
 const knowledgeBase = [
   {
@@ -69,27 +77,68 @@ const state = {
   activeChatId: null
 };
 
+function isValidState(obj) {
+  return (
+    obj !== null &&
+    typeof obj === 'object' &&
+    Array.isArray(obj.chats) &&
+    obj.chats.every(
+      (c) =>
+        typeof c.id === 'string' &&
+        typeof c.title === 'string' &&
+        Array.isArray(c.messages)
+    )
+  );
+}
+
 function loadState() {
-  const stored = localStorage.getItem('fauer-state');
-  if (stored) {
-    Object.assign(state, JSON.parse(stored));
-  } else {
-    const chat = createChat('Yuta-0.01 sandbox');
-    state.chats.push(chat);
-    state.activeChatId = chat.id;
-    persistState();
+  try {
+    const stored = localStorage.getItem('fauer-state');
+    if (stored) {
+      const parsed = JSON.parse(stored);
+      if (isValidState(parsed)) {
+        Object.assign(state, parsed);
+      } else {
+        console.warn('Stored state failed validation; starting fresh.');
+        localStorage.removeItem('fauer-state');
+        initDefaultChat();
+      }
+    } else {
+      initDefaultChat();
+    }
+  } catch (err) {
+    console.error('Failed to load state from localStorage:', err);
+    initDefaultChat();
   }
   renderChats();
   renderConversation();
 }
 
+function initDefaultChat() {
+  const chat = createChat('Yuta-0.01 sandbox');
+  state.chats.push(chat);
+  state.activeChatId = chat.id;
+  persistState();
+}
+
 function persistState() {
-  localStorage.setItem('fauer-state', JSON.stringify(state));
+  try {
+    localStorage.setItem('fauer-state', JSON.stringify(state));
+  } catch (err) {
+    console.error('Failed to persist state to localStorage:', err);
+  }
+}
+
+function generateId() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 }
 
 function createChat(title = 'New chat') {
   return {
-    id: crypto.randomUUID(),
+    id: generateId(),
     title,
     pinned: false,
     model: 'yuta-0.01',
@@ -99,13 +148,15 @@ function createChat(title = 'New chat') {
 }
 
 function setActiveChat(id) {
-  state.activeChatId = id;
   const chat = state.chats.find((c) => c.id === id);
-  if (chat) {
-    modelSelect.value = chat.model;
-    memorySelect.value = chat.memory;
-    chatTitleEl.textContent = chat.title;
+  if (!chat) {
+    console.warn(`setActiveChat: chat with id "${id}" not found.`);
+    return;
   }
+  state.activeChatId = id;
+  modelSelect.value = chat.model;
+  memorySelect.value = chat.memory;
+  chatTitleEl.textContent = chat.title;
   renderChats();
   renderConversation();
   persistState();
@@ -165,7 +216,10 @@ function renderConversation() {
 
 function addMessage(role, content) {
   const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (!chat) return;
+  if (!chat) {
+    console.error('addMessage: no active chat found — message dropped:', { role, content });
+    return;
+  }
   chat.messages.push({ role, content });
   if (chat.messages.length === 1 && role === 'user') {
     chat.title = content.slice(0, 32) || chat.title;
@@ -214,11 +268,14 @@ function pickResponse(prompt, modelFlavor, memoryStyle) {
 function handleSend() {
   const content = messageInput.value.trim();
   if (!content) return;
+  const chat = state.chats.find((c) => c.id === state.activeChatId);
+  if (!chat) {
+    console.error('handleSend: no active chat — cannot send message.');
+    return;
+  }
   addMessage('user', content);
   messageInput.value = '';
   autoResize();
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (!chat) return;
   chat.model = modelSelect.value;
   chat.memory = memorySelect.value;
   const response = pickResponse(content, chat.model, chat.memory);
