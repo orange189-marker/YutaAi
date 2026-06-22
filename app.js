@@ -266,3 +266,24 @@ memorySelect.addEventListener('change', () => {
 messageInput.addEventListener('input', autoResize);
 
 loadState();
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    createChat,
+    overlapScore,
+    pickResponse,
+    togglePin,
+    addMessage,
+    setActiveChat,
+    loadState,
+    persistState,
+    handleSend,
+    renderChats,
+    renderConversation,
+    autoResize,
+    state,
+    knowledgeBase,
+    factPool,
+    dialoguePairs
+  };
+}
