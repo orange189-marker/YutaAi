@@ -1,0 +1,12 @@
+{
+  "name": "yutaai",
+  "version": "1.0.0",
+  "description": "Fauer Playground for Yuta-0.01",
+  "scripts": {
+    "test": "jest --coverage"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "jest-environment-jsdom": "^29.7.0"
+  }
+}
