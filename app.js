@@ -1,3 +1,7 @@
+const MAX_MESSAGE_LENGTH = 10000;
+const MAX_MESSAGES_PER_CHAT = 500;
+const MAX_CHATS = 50;
+
 const conversationEl = document.getElementById('conversation');
 const chatListEl = document.getElementById('chat-list');
 const pinnedListEl = document.getElementById('pinned-chats');
@@ -69,10 +73,58 @@ const state = {
   activeChatId: null
 };
 
+function isValidChat(c) {
+  return (
+    c != null &&
+    typeof c === 'object' &&
+    typeof c.id === 'string' &&
+    typeof c.title === 'string' &&
+    typeof c.pinned === 'boolean' &&
+    typeof c.model === 'string' &&
+    typeof c.memory === 'string' &&
+    Array.isArray(c.messages) &&
+    c.messages.every(
+      (m) =>
+        m != null &&
+        typeof m === 'object' &&
+        (m.role === 'user' || m.role === 'ai') &&
+        typeof m.content === 'string'
+    )
+  );
+}
+
+function sanitizeState(raw) {
+  if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  if (!Array.isArray(raw.chats)) return null;
+  const chats = raw.chats.filter(isValidChat).slice(0, MAX_CHATS);
+  const activeChatId =
+    typeof raw.activeChatId === 'string' && chats.some((c) => c.id === raw.activeChatId)
+      ? raw.activeChatId
+      : chats.length > 0
+        ? chats[0].id
+        : null;
+  return { chats, activeChatId };
+}
+
 function loadState() {
   const stored = localStorage.getItem('fauer-state');
   if (stored) {
-    Object.assign(state, JSON.parse(stored));
+    let parsed;
+    try {
+      parsed = JSON.parse(stored);
+    } catch (_) {
+      parsed = null;
+    }
+    const validated = sanitizeState(parsed);
+    if (validated) {
+      state.chats = validated.chats;
+      state.activeChatId = validated.activeChatId;
+    } else {
+      const chat = createChat('Yuta-0.01 sandbox');
+      state.chats.push(chat);
+      state.activeChatId = chat.id;
+      persistState();
+    }
   } else {
     const chat = createChat('Yuta-0.01 sandbox');
     state.chats.push(chat);
@@ -134,7 +186,7 @@ function renderChats() {
     name.textContent = chat.title;
     const pin = document.createElement('button');
     pin.className = `pin-btn${chat.pinned ? ' pinned' : ''}`;
-    pin.innerHTML = chat.pinned ? '★' : '☆';
+    pin.textContent = chat.pinned ? '\u2605' : '\u2606';
     pin.addEventListener('click', (e) => {
       e.stopPropagation();
       togglePin(chat.id);
@@ -214,11 +266,19 @@ function pickResponse(prompt, modelFlavor, memoryStyle) {
 function handleSend() {
   const content = messageInput.value.trim();
   if (!content) return;
+  if (content.length > MAX_MESSAGE_LENGTH) {
+    addMessage('ai', 'Message too long — please keep it under ' + MAX_MESSAGE_LENGTH + ' characters.');
+    return;
+  }
+  const chat = state.chats.find((c) => c.id === state.activeChatId);
+  if (!chat) return;
+  if (chat.messages.length >= MAX_MESSAGES_PER_CHAT) {
+    addMessage('ai', 'This thread has reached its message limit. Please start a new chat.');
+    return;
+  }
   addMessage('user', content);
   messageInput.value = '';
   autoResize();
-  const chat = state.chats.find((c) => c.id === state.activeChatId);
-  if (!chat) return;
   chat.model = modelSelect.value;
   chat.memory = memorySelect.value;
   const response = pickResponse(content, chat.model, chat.memory);
@@ -233,6 +293,10 @@ function autoResize() {
 }
 
 newChatBtn.addEventListener('click', () => {
+  if (state.chats.length >= MAX_CHATS) {
+    alert('Chat limit reached (' + MAX_CHATS + '). Please delete older chats.');
+    return;
+  }
   const chat = createChat('New chat');
   state.chats.unshift(chat);
   setActiveChat(chat.id);
